@@ -182,10 +182,9 @@ def verify_compatibility_authority(plan,scope,gate,opt_in,python_path, *, owner_
         raise PermissionError('actual exact benign protocol record missing/different')
     budget=evidence['budget'];ledger_path=budget.get('ledger_root');initial=budget.get('ledger_initial_sha256')
     if not ledger_path or not initial:raise PermissionError('approved exclusive compatibility ledger missing')
-    events=read_payloads(Path(ledger_path),allow_incomplete=True)
-    if (not events or events[0][0]!='MLX_batch_manifest' or content_hash(events[0][1])!=initial
-        or events[0][1]['batch_id']!=plan.model.batch_id or events[0][1]['caps']!=CompatibilityCaps().model_dump(mode='json')):
-        raise PermissionError('wrong compatibility ledger identity/caps')
+    from talos.pilot.compat_ledger import validate_location,verify_journal
+    ledger=validate_location(ledger_path,plan.archive_path,python_path,plan.model.local_snapshot)
+    verify_journal(ledger,initial,plan.model.batch_id,CompatibilityCaps().model_dump(mode='json'))
     if batch is not None and (type(batch) is not CompatibilityLedger or not batch.recorder or batch.recorder.lock.closed
         or str(batch.recorder.path)!=ledger_path or batch.initial_sha256!=initial):raise PermissionError('exclusive compatibility ledger ownership unavailable')
     if budget!={'plan_sha256':plan.digest(),'batch_id':plan.model.batch_id,'ledger_root':ledger_path,'ledger_initial_sha256':initial,
@@ -219,7 +218,10 @@ def verify_compatibility_authority(plan,scope,gate,opt_in,python_path, *, owner_
         if report.get('sandbox_profile_sha256')!=profile_sha:raise PermissionError('OS report tested another profile')
     if any(Path(p).resolve().is_relative_to(Path(plan.archive_path)) for p in read_files):
         raise PermissionError('private archive cannot be exposed as operational read inputs')
-    if Path(profile).read_text()!=build_profile(python_path,plan.model.local_snapshot,read_files):
+    if any(Path(p).resolve().is_relative_to(ledger) for p in read_files):
+        raise PermissionError('ledger must contain only budget journal metadata')
+    if Path(profile).read_text()!=build_profile(python_path,plan.model.local_snapshot,read_files,
+        ledger_root=ledger,archive_path=plan.archive_path):
         raise PermissionError('profile differs from closed compatibility capability matrix')
     # Actual kernel enforcement and supervisor custody still need genuine reviewed
     # measurements. We never equate a signed assertion/hash to independent truth.
