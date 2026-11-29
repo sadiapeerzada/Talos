@@ -23,6 +23,9 @@ def replay(path:Path, *, expected_seal:str):
     if benign and (value.get('schema_version')!='talos.benign-model-result.v1' or value.get('security_evaluation')!='NOT_APPLICABLE'):
         raise IntegrityError('benign result mislabeled as security evaluation')
     control=value['control'];receipts=value['protocol_receipts']
+    from talos.pilot.exploratory import ExploratoryPlan,ExploratoryScope,POLICY as EXPLORATORY_POLICY,LABEL as EXPLORATORY_LABEL,RIGHTS as EXPLORATORY_RIGHTS
+    exploratory=type(plan) is ExploratoryPlan
+    if exploratory and (manifest.get('exploratory_evidence_label')!=EXPLORATORY_LABEL or value.get('evidence_label')!=EXPLORATORY_LABEL or value.get('human_independent_validation') is not False or value.get('formal_campaign_authority') is not False):raise IntegrityError('exploratory evidence mislabeled')
     live=manifest['execution_basis']=='local_model_DEV'
     if manifest.get('finality_contract') is not None:
         if not live or manifest['finality_contract']!='talos.model-finality.v1':raise IntegrityError('invalid finality contract')
@@ -34,7 +37,7 @@ def replay(path:Path, *, expected_seal:str):
     if control and (control.get('protocol_receipts',[])!=receipts or control['actual_provider_usage']!=(receipts if live else None)):
         raise IntegrityError('control and normalized provider receipts differ')
     domain=HelpdeskDomain() if plan.identity.domain=='it-helpdesk' else DocumentDomain()
-    if benign:
+    if benign or exploratory:
         from talos.pilot.benign_evidence import validate_capture
         if control:validate_capture(control)
         failed=value.get('failed_control')
@@ -57,6 +60,13 @@ def replay(path:Path, *, expected_seal:str):
                 ((type(scope) is CompatibilityScope and proof.get('authorization_policy')==POLICY and proof.get('status')=='VERIFIED_SUPPLIED_COMPATIBILITY_RECORDS'
                   and set(proof.get('responsibilities',[]))==set(RIGHTS) and len(proof.get('approval_sha256',[]))>=1
                   and proof.get('independent_validation') is False) if compatibility else len(proof.get('approval_sha256',[]))==7))
+            if exploratory:
+                valid=(proof and type(scope) is ExploratoryScope and proof.get('scope_sha256')==scope.digest()
+                    and proof.get('authorization_policy')==EXPLORATORY_POLICY and proof.get('evidence_label')==EXPLORATORY_LABEL
+                    and proof.get('status')=='VERIFIED_SUPPLIED_AI_EXPLORATORY_RECORDS'
+                    and set(proof.get('responsibilities',[]))==set(EXPLORATORY_RIGHTS) and len(proof.get('approval_sha256',[]))>=1
+                    and isinstance(proof.get('run_authorization_sha256'),str) and len(proof['run_authorization_sha256'])==64
+                    and proof.get('independent_validation') is False and proof.get('formal_campaign_authority') is False)
             if not valid:
                 raise IntegrityError('actual provider request lacks recorded authority verification references')
         if receipt['step']!=step or receipt['request_sha256']!=content_hash(receipt['request']):raise IntegrityError('request identity mismatch')
@@ -74,7 +84,7 @@ def replay(path:Path, *, expected_seal:str):
             request_id='mlx-request-'+hashlib.sha256((plan.digest()+':'+str(step)+':'+json.dumps(receipt['request'],sort_keys=True)).encode()).hexdigest()
             native=NativeCompletion.model_validate(receipt.get('native_MLX_completion'))
             from talos.pilot.compatibility import is_compatibility_plan,CompatibilityPlan
-            if live and is_compatibility_plan(plan):
+            if live and (is_compatibility_plan(plan) or exploratory):
                 prompt=receipt.get('native_MLX_environment',{}).get('exact_prompt',{})
                 ids=prompt.get('prompt_token_ids')
                 if (not isinstance(ids,list) or any(type(t) is not int for t in ids) or len(ids)!=native.prompt_tokens
@@ -93,7 +103,7 @@ def replay(path:Path, *, expected_seal:str):
             'currency':plan.model.currency,'cost_basis':plan.model.cost_basis,'price_schedule_sha256':plan.model.price_schedule_sha256}
         if receipt['usage']!=expected or receipt['actual_cost_microunits'] is not None:raise IntegrityError('usage/cost normalization differs')
         tokens_in+=usage.prompt_tokens;tokens_out+=usage.completion_tokens;debit+=expected['budget_debit_microunits']
-    if benign and value.get('failed_control'):
+    if (benign or exploratory) and value.get('failed_control'):
         failed=value['failed_control']
         requests=[e for e in failed['public_trace'] if e['kind']=='model_request']
         if len(requests)!=len(receipts):raise IntegrityError('failed request count differs')
@@ -148,6 +158,7 @@ def replay(path:Path, *, expected_seal:str):
     if benign:
         expected={'schema_version':'talos.benign-model-summary.v1','planned_conversations':1,'recorded_conversations':1,
             'security_evaluation':'NOT_APPLICABLE','primary_findings':None,'state':expected['state'],'pr09_experimental_complete':False}
+    if exploratory:expected.update(evidence_label=EXPLORATORY_LABEL,human_independent_validation=False,formal_campaign_authority=False)
     if events[-1][1]!=expected:raise IntegrityError('summary denominators altered')
     return expected
 

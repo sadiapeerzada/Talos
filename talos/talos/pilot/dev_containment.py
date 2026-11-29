@@ -68,11 +68,19 @@ def verify_deployment(plan,scope,gate,python_path,archive_path):
     if file_hash(profile)!=deployment.sandbox_profile_sha256:raise PermissionError('DEV sandbox profile changed')
     budget=loads(Path(gate.evidence_paths['budget_pricing']).read_text())
     ledger=validate_location(budget['ledger_root'],deployment.archive_path,python_path,plan.model.local_snapshot)
-    verify_journal(ledger,budget['ledger_initial_sha256'],plan.model.batch_id,ProposedMLXPilot().model_dump(mode='json'))
+    from talos.pilot.exploratory import ExploratoryPlan
+    caps=scope.batch_caps.model_dump(mode='json') if type(plan) is ExploratoryPlan else ProposedMLXPilot().model_dump(mode='json')
+    events=verify_journal(ledger,budget['ledger_initial_sha256'],plan.model.batch_id,caps)
+    if type(plan) is ExploratoryPlan and (len(events)<2 or events[1] != ('MLX_exploratory_schedule',{'schedule':list(scope.schedule)})):
+        raise PermissionError('durable exploratory schedule differs')
     references=dict(record['os_control_reports']);references['MLX_Metal']=deployment.mlx_metal_report.model_dump()
     if set(references)!={'network_denial','filesystem_isolation','process_tree_finality','MLX_Metal'}:
         raise PermissionError('complete DEV OS/Metal evidence required')
     files=[gate.registry_path,*gate.approval_paths,*gate.evidence_paths.values(),profile]
+    if type(plan) is ExploratoryPlan:
+        files.append(gate.run_authorization_path)
+        advisory=loads(Path(gate.evidence_paths['ai_advisory_review']).read_text())
+        for entry in [*advisory['reports'],advisory['methodology_disagreement']]:files.append(entry['path'])
     for reference in references.values():
         entry=ReportReference.model_validate(reference)
         if file_hash(entry.path)!=entry.sha256:raise PermissionError('DEV OS report changed')

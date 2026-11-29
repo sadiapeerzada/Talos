@@ -156,6 +156,9 @@ class BenignScope(Scope):
 
 def parse_plan(value):
     raw=value.model_dump() if hasattr(value,'model_dump') else value
+    if raw.get('schema_version')=='talos.ai-exploratory-model-conversation.v1':
+        from talos.pilot.exploratory import ExploratoryPlan
+        return ExploratoryPlan.model_validate(raw)
     if raw.get('schema_version')=='talos.local-benign-compatibility-plan.v2':
         from talos.pilot.compatibility import CompatibilityPlanV2
         return CompatibilityPlanV2.model_validate(raw)
@@ -168,6 +171,9 @@ def parse_plan(value):
 
 def parse_scope(value):
     raw=value.model_dump() if hasattr(value,'model_dump') else value
+    if raw.get('schema_version')=='talos.ai-exploratory-approval-scope.v1':
+        from talos.pilot.exploratory import ExploratoryScope
+        return ExploratoryScope.model_validate(raw)
     if raw.get('schema_version')=='talos.local-benign-compatibility-scope.v1':
         from talos.pilot.compatibility import CompatibilityScope
         return CompatibilityScope.model_validate(raw)

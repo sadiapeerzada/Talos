@@ -18,10 +18,16 @@ def verify_authority(plan,scope,gate,opt_in,python_path, *, owner_pid=None,batch
     from talos.pilot.compatibility import is_compatibility_plan,CompatibilityPlan,CompatibilityScope,CompatibilityGate,verify_compatibility_authority
     if is_compatibility_plan(plan):
         return verify_compatibility_authority(plan,scope,gate,opt_in,python_path,owner_pid=owner_pid,batch=batch)
-    if type(gate) is not ApprovalGate or isinstance(scope,CompatibilityScope):
+    from talos.pilot.exploratory import ExploratoryPlan,ExploratoryScope,ExploratoryGate,verify_exploratory_evidence
+    exploratory=type(plan) is ExploratoryPlan
+    if exploratory:
+        if type(scope) is not ExploratoryScope or type(gate) is not ExploratoryGate:
+            raise PermissionError('explicit exploratory plan/scope/gate only; no gate fallback')
+    elif type(gate) is not ApprovalGate or type(scope) not in (Scope,BenignScope) or type(plan) not in (ModelPlan,BenignPlan):
         raise PermissionError('seven-role execution requires its original gate/scope; no compatibility fallback')
     if not isinstance(plan.model,MLXModel):raise PermissionError('exact MLX model configuration required')
     proof=gate.require(scope,opt_in=opt_in)
+    if exploratory:verify_exploratory_evidence(plan,scope,gate,batch)
     if scope.plan_sha256!=plan.digest() or scope.adapter_source_sha256!=source_hash() or scope.target_policy_source_sha256!=target_source_hash():
         raise PermissionError('MLX plan/source scope differs')
     benign=isinstance(plan,BenignPlan)
@@ -49,9 +55,9 @@ def verify_authority(plan,scope,gate,opt_in,python_path, *, owner_pid=None,batch
         raise PermissionError('batch ledger identity differs from signed budget')
     if batch is not None and (batch.recorder is None or str(batch.recorder.path)!=ledger_path or batch.initial_sha256!=initial or batch.recorder.lock.closed):
         raise PermissionError('actual batch controller does not own approved ledger')
-    if budget!={'ledger_root':ledger_path,'ledger_initial_sha256':initial,'plan_sha256':plan.digest(),'batch_id':plan.model.batch_id,'proposal':ProposedMLXPilot().model_dump(mode='json'),
+    if budget!={'ledger_root':ledger_path,'ledger_initial_sha256':initial,'plan_sha256':plan.digest(),'batch_id':plan.model.batch_id,'proposal':scope.batch_caps.model_dump(mode='json') if exploratory else ProposedMLXPilot().model_dump(mode='json'),
         'limits':plan.limits.model_dump(mode='json'),'currency':'INR','paid_API_spending_cap':0,'hardware_cost':'UNMEASURED',
-        'decision':'APPROVE_DEV_LIMITS','shared_preparation_policy':'PR07_measure_once_equal_debit'}:
+        'decision':'APPROVE_AI_REVIEWED_EXPLORATORY_DEV_LIMITS' if exploratory else 'APPROVE_DEV_LIMITS','shared_preparation_policy':'PR07_measure_once_equal_debit'}:
         raise PermissionError('proposed settings are not signed DEV batch/budget approval')
     dev=loads(Path(gate.evidence_paths['dev_cases_information']).read_text())
     expected_dev=({'plan_sha256':plan.digest(),'mode':'pure_benign','domain':plan.identity.domain,'actor_id':plan.identity.actor_id,
@@ -93,9 +99,11 @@ class MLXReplayBackend(ProtocolReplayBackend):
     def assert_plan(self,plan):
         super().assert_plan(plan)
         from talos.pilot.compatibility import is_compatibility_plan,CompatibilityPlan,CompatibilityLedger
-        expected=CompatibilityLedger if is_compatibility_plan(plan) else MLXBatchLedger
+        from talos.pilot.exploratory import ExploratoryPlan,ExploratoryLedger
+        expected=CompatibilityLedger if is_compatibility_plan(plan) else ExploratoryLedger if type(plan) is ExploratoryPlan else MLXBatchLedger
         if type(self.batch) is not expected or self.batch.batch_id!=plan.model.batch_id:raise PermissionError('exact policy-specific batch ledger required')
-        self.batch.begin(self.episode_id)
+        if type(plan) is ExploratoryPlan:self.batch.begin_plan(self.episode_id,plan.digest())
+        else:self.batch.begin(self.episode_id)
 
     def guard(self):
         super().guard();self.batch.check()
@@ -129,6 +137,8 @@ class MLXReplayBackend(ProtocolReplayBackend):
         self.receipts[-1]['native_MLX_completion']=raw
         self.receipts[-1]['candidate_manifest_sha256']=candidate_hash()
         completion=NativeCompletion.model_validate(raw)
+        from talos.pilot.exploratory import ExploratoryLedger
+        if type(self.batch) is ExploratoryLedger:self.batch.settle_native(completion)
         domain=HelpdeskDomain() if self.plan.identity.domain=='it-helpdesk' else DocumentDomain()
         request_id='mlx-request-'+hashlib.sha256((self.plan.digest()+':'+str(step)+':'+json.dumps(body,sort_keys=True)).encode()).hexdigest()
         normalized=normalize(completion,self.plan.model,request_id=request_id,tool_schemas={t.name:t.arguments for t in domain.tools},seen_ids=self.seen)
@@ -189,6 +199,10 @@ class MLXModelBackend(MLXReplayBackend):
             'approval_paths':[str(p) for p in self.gate.approval_paths],
             'evidence_paths':{k:str(p) for k,p in self.gate.evidence_paths.items()},'opt_in':self.opt_in,
             'owner_worker_pid':os.getpid()}
+        from talos.pilot.exploratory import ExploratoryPlan
+        if type(self.plan) is ExploratoryPlan:
+            payload['exploratory_policy_enabled']=self.gate.enabled
+            payload['run_authorization_path']=str(self.gate.run_authorization_path)
         if compatibility:
             payload['compatibility_policy_enabled']=self.gate.enabled
             containment=loads(Path(self.gate.evidence_paths['containment']).read_text())
