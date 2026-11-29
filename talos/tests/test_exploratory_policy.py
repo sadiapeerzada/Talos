@@ -1,4 +1,4 @@
-"""Software-only policy fixtures; no real people, keys, signatures or inference.
+"""Software-only policy fixtures; no real people, authority keys, approvals or inference.
 
 Positive gate unit tests explicitly mock verification. They cannot authorize any
 production run. Unmocked invalid signatures must fail closed.
@@ -42,13 +42,14 @@ def scope(p):
 
 
 def fixture_records(tmp_path):
-    """Unsigned software inputs only; every name/signature is visibly a test value."""
+    """Unsigned software inputs only; the public key is an RFC 8032 test vector."""
     now=datetime.now(timezone.utc);p=plan();s=scope(p)
     def write(name,value):
         path=tmp_path/(name+'.json');path.write_text(json.dumps(value));return path
     registry=write('SOFTWARE-ONLY-registry',dict(schema_version='talos.ai-exploratory-authority-registry.v1',policy=POLICY,
         valid_until=(now+timedelta(hours=1)).isoformat(),authorities=[dict(authority_id='SOFTWARE-ONLY-NOT-A-PERSON',
-        signing_name='SOFTWARE FIXTURE NOT A HUMAN',identity_kind='human',public_key_hex='00'*32,responsibilities=list(RIGHTS),revoked=False)]))
+        signing_name='SOFTWARE FIXTURE NOT A HUMAN',identity_kind='human',
+        public_key_hex='d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a',responsibilities=list(RIGHTS),revoked=False)]))
     evidence={name:write(name,{}) for name in EVIDENCE}
     write('execution_custody',{'custodian_authority_id':'SOFTWARE-ONLY-NOT-A-PERSON'})
     write('governance_entitlement',{'policy_sha256':POLICY_SHA256,'decision':'APPROVE_EXPLORATORY_GOVERNANCE',
