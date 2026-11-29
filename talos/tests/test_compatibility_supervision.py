@@ -62,10 +62,8 @@ def test_supervisor_death_triggers_coordinator_cleanup(tmp_path):
         assert wait_dead(pids['worker']) and wait_dead(pids['coordinator'])
     finally:
         if process.poll() is None:os.killpg(process.pid,signal.SIGKILL);process.wait(timeout=3)
-        for pid in pids.values():
-            if process_live(pid):
-                try:os.killpg(pid,signal.SIGKILL)
-                except ProcessLookupError:pass
+        # Failure reporting must not signal stale numeric IDs either.
+        assert all(not process_live(pid) for pid in pids.values())
 
 
 def test_rejected_registration_cannot_release_payload(tmp_path):
