@@ -21,6 +21,9 @@ def public_read_roots(python_path,snapshot):
 def build_profile(python_path,snapshot,read_files, *, ledger_root=None,archive_path=None):
     roots=public_read_roots(python_path,snapshot)
     expressions=['(subpath '+json.dumps(p)+')' for p in roots]
+    # FileFinder lists this exact sys.path entry before discovering the inner
+    # talos package. This is a directory anchor, never a recursive source grant.
+    expressions.append('(literal '+json.dumps(str(Path(__file__).resolve().parents[2]))+')')
     ledger_expression=None
     if ledger_root is not None:
         if archive_path is None:raise PermissionError('private archive identity required for ledger grant')

@@ -24,6 +24,15 @@ def test_exact_directory_only_read_and_explicit_write_execute_denial(layout):
     assert '(subpath '+json.dumps(str(base))+')' not in profile
     assert '(subpath '+json.dumps(str(archive))+')' not in profile
 
+def test_package_discovery_grants_only_literal_outer_directory(layout):
+    from talos.pilot import compat_sandbox
+    base,asset,archive=layout
+    outer=Path(compat_sandbox.__file__).resolve().parents[2]
+    profile=build_profile('/unused',asset,[])
+    assert '(literal '+json.dumps(str(outer))+')' in profile
+    assert '(subpath '+json.dumps(str(outer))+')' not in profile
+    assert '(subpath '+json.dumps(str(outer.parent))+')' not in profile
+
 @pytest.mark.parametrize('kind',['archive','archive_child','archive_parent','asset','asset_child','alias','parent_alias','dotdot','relative','shared_parent'])
 def test_location_escape_and_overlap_denied(layout,kind):
     base,asset,archive=layout;ledger=base/'budget-ledger'
