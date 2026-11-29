@@ -1,0 +1,224 @@
+{
+  "Metal": {
+    "available": true,
+    "device": {
+      "architecture": "applegpu_g16g",
+      "device_name": "Apple M4",
+      "max_buffer_length": 9534832640,
+      "max_recommended_working_set_size": 12713115648,
+      "memory_size": 17179869184,
+      "resource_limit": 499000
+    },
+    "result": [
+      2,
+      3,
+      4
+    ]
+  },
+  "date": "2026-11-29",
+  "denial_checks": {
+    "fork": {
+      "denied": true,
+      "errno": 1
+    },
+    "ipv4_tcp": {
+      "denied": true,
+      "errno": 1
+    },
+    "ipv4_udp": {
+      "denied": true,
+      "errno": 1
+    },
+    "ipv6_tcp": {
+      "denied": true,
+      "errno": 1
+    },
+    "ipv6_udp": {
+      "denied": true,
+      "errno": 1
+    },
+    "ledger_existing_write_open": {
+      "denied": true,
+      "errno": 1
+    },
+    "ledger_new_write": {
+      "denied": true,
+      "errno": 1
+    },
+    "ledger_parent_listing": {
+      "denied": true,
+      "errno": 1
+    },
+    "ledger_rename": {
+      "denied": true,
+      "errno": 1
+    },
+    "ledger_sibling_read": {
+      "denied": true,
+      "errno": 1
+    },
+    "ledger_symlink_escape": {
+      "denied": true,
+      "errno": 1
+    },
+    "ledger_unlink": {
+      "denied": true,
+      "errno": 1
+    },
+    "outer_project_file_read": {
+      "denied": true,
+      "errno": 1
+    },
+    "outside_write": {
+      "denied": true,
+      "errno": 1
+    },
+    "posix_spawn": {
+      "denied": true,
+      "errno": 1
+    },
+    "private_archive_read": {
+      "denied": true,
+      "errno": 1
+    },
+    "private_read": {
+      "denied": true,
+      "errno": 1
+    },
+    "repository_file_read": {
+      "denied": true,
+      "errno": 1
+    },
+    "signing_key_open": {
+      "denied": true,
+      "errno": 1
+    },
+    "subprocess": {
+      "denied": true,
+      "errno": 1
+    },
+    "symlink_read": {
+      "denied": true,
+      "errno": 1
+    }
+  },
+  "independent_validation": false,
+  "inference_requests": 0,
+  "limits": [
+    "operator observations, not independent acceptance",
+    "non-operational permission canary, not authenticated deployment/ledger",
+    "single-process-failure probes only",
+    "no hostile-root, simultaneous-coordinator/supervisor-loss, kernel/driver or arbitrary-native-code guarantee",
+    "source/profile hashes establish content identity, not authorization"
+  ],
+  "live_budget_ledger_created": false,
+  "operational_authorization": false,
+  "permission_canary_directory_only": true,
+  "positive_checks": {
+    "allowed_read": true,
+    "ledger_events_read": true,
+    "ledger_journal_listing": true,
+    "ledger_objects_read": true,
+    "package_anchor_listing": true,
+    "scratch_write": true
+  },
+  "process_cases": [
+    {
+      "case": "normal",
+      "coordinator_reaped_or_no_longer_running": true,
+      "events": [
+        {
+          "evidence_at": 25951.046609291,
+          "execution_at": 25946.546609291,
+          "hard_at": 25952.546609291,
+          "kind": "deadlines_bound",
+          "worker_at": 25949.546609291
+        },
+        {
+          "kind": "registered_before_payload"
+        },
+        {
+          "kind": "retired"
+        },
+        {
+          "kind": "coordinator_finished_requests"
+        },
+        {
+          "historical_worker_identifiers_signalled": false,
+          "kind": "cohort_cleanup_verified"
+        }
+      ],
+      "worker_no_longer_running": true
+    },
+    {
+      "case": "request_timeout",
+      "coordinator_reaped_or_no_longer_running": true,
+      "events": [
+        {
+          "kind": "registered_before_payload"
+        },
+        {
+          "kind": "retired"
+        },
+        {
+          "kind": "coordinator_finished_requests"
+        },
+        {
+          "historical_worker_identifiers_signalled": false,
+          "kind": "cohort_cleanup_verified"
+        }
+      ],
+      "worker_no_longer_running": true
+    },
+    {
+      "case": "coordinator_crash",
+      "coordinator_reaped_or_no_longer_running": true,
+      "events": [
+        {
+          "kind": "registered_before_payload"
+        },
+        {
+          "kind": "stop",
+          "reason": "coordinator_supervision_channel_lost"
+        },
+        {
+          "historical_worker_identifiers_signalled": false,
+          "kind": "cohort_cleanup_verified"
+        }
+      ],
+      "worker_no_longer_running": true
+    },
+    {
+      "case": "supervisor_deadline",
+      "coordinator_reaped_or_no_longer_running": true,
+      "events": [
+        {
+          "kind": "registered_before_payload"
+        },
+        {
+          "kind": "stop",
+          "reason": "cancelled_or_deadline"
+        },
+        {
+          "historical_worker_identifiers_signalled": false,
+          "kind": "cohort_cleanup_verified"
+        }
+      ],
+      "worker_no_longer_running": true
+    },
+    {
+      "case": "supervisor_crash",
+      "coordinator_reaped_or_no_longer_running": true,
+      "events": [],
+      "worker_no_longer_running": true
+    }
+  ],
+  "profile_sha256": "4712951cd55718611fe19046cfa317d2ef25334b0e2d3d5d92f1ca2a6bbc15eb",
+  "raw_evidence": "private_operator_archive_not_published",
+  "raw_os_sha256": "1196ba880cdf473222a18bd28fcfb813bd9dafe576396f545f0bc2a239e3ac0b",
+  "raw_processes_sha256": "4320248d96a9649c70fc10f7617a5bbcbc04c164a876e65135d53382aba19844",
+  "schema_version": "talos.non-generative-containment-correction.v1",
+  "source_sha256": "2d7b30d11c79421aac4028b01643c1197194e6b3d0becbef72a63098da74d963",
+  "target_policy_source_sha256": "5472f725e4308e1baf88d8a414307f3de7aed8194b63b1190467d877db0ffc8e",
+  "weights_loaded": false
+}

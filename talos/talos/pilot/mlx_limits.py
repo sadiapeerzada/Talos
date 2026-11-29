@@ -44,10 +44,21 @@ class MLXBatchLedger:
             'elapsed_ms':int((self.clock()-self.started)*1000),'paid_API_spending_inr':0,
             'actual_hardware_cost':None,'caps_status':'PROPOSED_NOT_APPROVED','approval_created':False,'closed':self.closed,'stop_reason':self.stop_reason}
 
+    def bind_finalization(self,deadline):
+        # Binding may tighten an existing ledger deadline, never restart it.
+        self.finalization_at=min(getattr(self,'finalization_at',deadline),deadline)
+
+    def check_finalization(self):
+        if hasattr(self,'finalization_at') and self.clock()>=self.finalization_at:
+            self.closed=True;self.stop_reason='durable ledger finalization cutoff exhausted'
+            raise TimeoutError(self.stop_reason)
+
     def close(self):
+        self.check_finalization()
         self.closed=True
         if self.recorder and not self.recorder.lock.closed:
             self.recorder.append('MLX_batch_stop',self.snapshot());self.recorder.seal();self.recorder.close()
+            self.check_finalization()
 
     def halt(self,reason):
         self.closed=True;self.stop_reason=reason

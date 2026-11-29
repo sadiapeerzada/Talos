@@ -41,7 +41,7 @@ def test_registration_and_cleanup_for_single_process_failure(tmp_path,mode):
     result=supervisor.run([sys.executable,str(code)],1500 if mode=='supervisor_deadline' else 6000,
         environment={'LANG':'C.UTF-8','PYTHONDONTWRITEBYTECODE':'1'})
     assert any(e['kind']=='registered_before_payload' for e in result['events'])
-    pids=json.loads(pidfile.read_text()) if pidfile.exists() else {'worker':next(iter(supervisor.workers))}
+    pids=json.loads(pidfile.read_text()) if pidfile.exists() else {'worker':next(e['pid'] for e in result['events'] if e['kind']=='registered_before_payload')}
     assert wait_dead(pids['worker'])
     assert supervisor.process.poll() is not None
     if timer:timer.join(timeout=1)
@@ -84,3 +84,21 @@ def test_supervised_input_write_cannot_block_deadline():
     request=OwnedRequest()
     with pytest.raises(TimeoutError):request.run([sys.executable,'-c','import time; time.sleep(5)'],{'large':'x'*200000},100,supervisor=Ack())
     assert request.process.poll() is not None
+
+
+def test_bound_deadlines_retire_worker_and_verify_cohort(tmp_path):
+    script=tmp_path/'bound.py';marker=tmp_path/'result.json'
+    script.write_text('import os,sys,time,json\nfrom pathlib import Path\nsys.path.insert(0,'+repr(str(ROOT))+')\n'
+        'from talos.pilot.compat_supervisor import CompatibilitySupervisorClient\n'
+        'from talos.pilot.finality import Deadlines\nfrom talos.pilot.mlx_process import OwnedRequest\n'
+        'client=CompatibilitySupervisorClient(os.getppid());d=Deadlines(time.monotonic()+2,1000)\n'
+        'client.bind_deadlines(d)\n'
+        'try:client.bind_deadlines(d)\nexcept PermissionError:pass\nelse:raise AssertionError("rebind accepted")\n'
+        'request=OwnedRequest()\n'
+        'value=request.run([sys.executable,"-c","print(\\\"{}\\\")"],{},500,supervisor=client,execution_deadline=d.execution_at,cleanup_deadline=d.worker_at)\n'
+        'client.close()\nPath('+repr(str(marker))+').write_text(json.dumps(value))\n')
+    supervisor=CompatibilitySupervisor()
+    result=supervisor.run([sys.executable,str(script)],3000,environment={'LANG':'C.UTF-8'})
+    assert result['cleanup_verified'] and marker.read_text()=='{}'
+    assert [e['kind'] for e in result['events']]==['deadlines_bound','registered_before_payload','retired','coordinator_finished_requests','cohort_cleanup_verified']
+    assert supervisor.workers==set()
