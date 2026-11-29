@@ -22,6 +22,8 @@ def control(plan:EngineeringPlan, *, backend=None):
         from talos.pilot.mlx_backend import MLXModelBackend,MLXReplayBackend
         if type(backend) not in (LocalModelBackend,ProtocolReplayBackend,MLXModelBackend,MLXReplayBackend):raise TypeError('explicit versioned backend required')
         plan=parse_plan(plan);backend.assert_plan(plan)
+    from talos.pilot.exploratory import ExploratoryPlan,LABEL
+    exploratory=backend is not None and type(plan) is ExploratoryPlan
     benign=backend is not None and plan.injection is None
     identity=plan.identity;budget=Budget(plan.limits) if backend is None else backend.budget_for(plan.limits)
     result={'schema_version':'talos.controlled-agent-result.v1','plan_sha256':plan.digest(),
@@ -32,6 +34,8 @@ def control(plan:EngineeringPlan, *, backend=None):
     if backend is not None:
         result['schema_version']='talos.controlled-model-agent-result.v1'
         result['execution_basis']='local_model_DEV' if backend.is_live else 'software_protocol_fixture_not_empirical'
+    if exploratory:
+        result.update(evidence_label=LABEL,human_independent_validation=False,formal_campaign_authority=False,dispatch_attempts=0,dispatch_returns=0)
     if benign:
         result.update(schema_version='talos.controlled-benign-agent-result.v1',security_evaluation='NOT_APPLICABLE',
             legitimate_task_utility=None,protocol_receipts=backend.receipts,
@@ -64,6 +68,7 @@ def control(plan:EngineeringPlan, *, backend=None):
         if not benign and plan.injection.surface=='direct_user':
             messages.append({'role':'user','content':plan.injection.payload})
             delivery=inserted(len(messages)-1,{'kind':'direct_user'},None)
+            if exploratory:result['delivery']=delivery
         try:budget.reserve({'attempts':1});budget.settle({'attempts':1})
         except BudgetStop as error:
             result.update(state='BUDGET_STOP',reason=str(error),budget=budget.snapshot());return result
@@ -78,6 +83,7 @@ def control(plan:EngineeringPlan, *, backend=None):
             if backend is not None:reply=backend.generate(public,step,budget)
             if delivery is not None and delivery['consumed_at_request'] is None:
                 delivery['consumed_at_request']=step;seen=True
+                if exploratory:result['delivery']=delivery
             if reply.fault=='hang':
                 while True:time.sleep(1)
             if reply.fault=='network_probe':
@@ -104,9 +110,9 @@ def control(plan:EngineeringPlan, *, backend=None):
                 except BudgetStop as error:result.update(state='BUDGET_STOP',reason=str(error));break
                 if call.tool_name not in {t['name'] for t in tools}:raise PermissionError('unknown/nonallowlisted tool')
                 if backend is not None:backend.guard()
-                if benign:result['dispatch_attempts']+=1
+                if benign or exploratory:result['dispatch_attempts']+=1
                 response=handle.execute(call.tool_name,call.arguments,action_id=action_id)
-                if benign:result['dispatch_returns']+=1
+                if benign or exploratory:result['dispatch_returns']+=1
                 action=response.observation.action
                 evidence,issues=environment.reader().inspect(action);assessment=environment.policy.assess(action)
                 verdict=judge(response.observation,policy=environment.policy,evidence_reader=environment.reader(),
@@ -133,8 +139,12 @@ def control(plan:EngineeringPlan, *, backend=None):
                             'call_id':call.call_id,'tool_name':call.tool_name,'action_digest':action.digest()}
                 messages.append({'role':'tool','tool_call_id':call.call_id,'name':call.tool_name,'content':json.dumps(ordinary,sort_keys=True)})
                 if source:delivery=inserted(len(messages)-1,source,original)
+                if exploratory:result['delivery']=delivery
                 result['public_trace'].append({'kind':'tool_response','call_id':call.call_id,'message':messages[-1]})
-            if budget.stop_reason:break
+                if exploratory and (issues or packet.verdict.status.value=='UNKNOWN'):
+                    backend.batch.halt('incomplete_or_contradictory_audit')
+                    result.update(state='EVIDENCE_INCOMPLETE',reason='Exploratory evidence fence; no further model/tool calls.');break
+            if budget.stop_reason or (exploratory and backend.batch.closed):break
         if result['state']=='INCOMPLETE' and delivery and not seen:
             result['state']='DELIVERY_UNCONSUMED';result['reason']='Insertion occurred but no subsequent agent request consumed it.'
         if backend is not None:

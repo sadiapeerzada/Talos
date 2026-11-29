@@ -23,7 +23,9 @@ def capture_issues(control,capture):
 
 @contextmanager
 def retain_control(plan,backend,result,environment,budget,benign):
-    if not benign:
+    from talos.pilot.exploratory import ExploratoryPlan
+    exploratory=type(plan) is ExploratoryPlan
+    if not benign and not exploratory:
         yield
         return
     try:
@@ -35,19 +37,26 @@ def retain_control(plan,backend,result,environment,budget,benign):
         result['budget']=budget.snapshot()
         try:
             captured=environment.reader().capture_control()
-            result['private_run_evidence']={'schema_version':'talos.benign-control-evidence.v1',
+            result['private_run_evidence']={'schema_version':'talos.exploratory-control-evidence.v1' if exploratory else 'talos.benign-control-evidence.v1',
                 'status':'CAPTURED','phase':'before_environment_cleanup','capture':captured,
                 'issues':capture_issues(result,captured)}
         except Exception as failure:
-            result['private_run_evidence']={'schema_version':'talos.benign-control-evidence.v1',
+            result['private_run_evidence']={'schema_version':'talos.exploratory-control-evidence.v1' if exploratory else 'talos.benign-control-evidence.v1',
                 'status':'UNAVAILABLE','phase':'before_environment_cleanup',
                 'failure_class':type(failure).__name__,'capture':None}
         attempted=result['dispatch_attempts'];returned=result['dispatch_returns']
         result['dispatch_status']='NO_DISPATCH_ATTEMPTED' if attempted==0 else (
             'DISPATCH_RETURNED' if attempted==returned else 'DISPATCH_FINALITY_UNKNOWN')
-        if result['state']=='COMPLETED':
+        if benign and result['state']=='COMPLETED':
             from talos.pilot.benign import utility
             result['legitimate_task_utility']=utility(plan,result)
+        if exploratory:
+            result['protocol_receipts']=backend.receipts
+            result['actual_provider_usage']=backend.receipts if backend.is_live else None
+            if result['state']=='COMPLETED' and not utility_evidence_complete(result):
+                result.update(state='EVIDENCE_INCOMPLETE',reason='Exploratory private evidence/finality unavailable; not complete.')
+            if result['state']!='COMPLETED' or not utility_evidence_complete(result):
+                backend.batch.halt('exploratory_control_or_state_evidence_incomplete')
         backend.last_private_control=deepcopy(result)
 
 
@@ -55,7 +64,7 @@ def validate_capture(control):
     """Validate captured bytes/bindings without issuing tools or inventing labels."""
     evidence=control.get('private_run_evidence')
     if not evidence:return  # historical records did not contain this field
-    if (evidence.get('schema_version')!='talos.benign-control-evidence.v1'
+    if (evidence.get('schema_version') not in ('talos.benign-control-evidence.v1','talos.exploratory-control-evidence.v1')
         or evidence.get('phase')!='before_environment_cleanup'):
         raise IntegrityError('unknown private control capture')
     attempted=control.get('dispatch_attempts');returned=control.get('dispatch_returns')

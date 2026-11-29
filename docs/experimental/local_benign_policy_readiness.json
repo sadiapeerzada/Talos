@@ -3,7 +3,7 @@
   "DEV_injection": "NO-GO",
   "actual_authorities": null,
   "actual_run_approvals": null,
-  "adapter_source_sha256": "2d7b30d11c79421aac4028b01643c1197194e6b3d0becbef72a63098da74d963",
+  "adapter_source_sha256": "bcc3db91faf646efc0ee3023421d10291de00ecac8ce27f032c8c4f7d0b6c2f8",
   "approved_deployment_evidence": null,
   "authenticated_compatibility_root": null,
   "authorization_policy": "talos.local-benign-dev-authorization.v1",

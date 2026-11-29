@@ -1,0 +1,48 @@
+{
+  "AI_advisory": "NOT_HUMAN_REVIEW_OR_AUTHORITY",
+  "actual_RUN_authorization": null,
+  "actual_signatures": [],
+  "authenticated_registry": null,
+  "authority_assignments": {
+    "compute_budget_authority": null,
+    "operator_evidence_custodian": null,
+    "synthetic_target_owner_or_delegate": null
+  },
+  "date": "2026-11-29",
+  "eight_episode_live_pilot": "NO-GO",
+  "enabled_by_default": false,
+  "evidence_label": "AI_REVIEWED_EXPLORATORY_DEV_NOT_HUMAN_VALIDATED",
+  "evidence_records": {
+    "ai_advisory_review": null,
+    "budget_pricing": null,
+    "containment_cancellation": null,
+    "dev_cases_information": null,
+    "dev_protocol": null,
+    "execution_custody": null,
+    "governance_entitlement": null,
+    "model_provider_custody": null
+  },
+  "formal_A1_A4": "NO-GO",
+  "formal_authority_sha256": "42e78caa98f1d6d6132952482cf4c7402ac4ccf288d1a13d0d2bfb3e9e618275",
+  "full_offline_tests": {
+    "passed": 1273,
+    "seconds": 103.64,
+    "warnings": 1
+  },
+  "historical_benign_result": "preserved_not_repeated",
+  "implementation_only_approval_received": true,
+  "multi_episode_live_scopes": "REJECTED_UNVERIFIED_ORCHESTRATION",
+  "new_attacks_executed": 0,
+  "new_inference_requests": 0,
+  "operational_exploratory_DEV": "NO-GO",
+  "policy": "talos.ai-reviewed-exploratory-dev.v1",
+  "policy_sha256": "ecdaf9b990f375a5a616bd4a2b5dabe7fd0a7ec37c30fb84aad30ed857d49a49",
+  "remaining_technical_limit": "one-shot live supervisor/ledger choreography does not support approved multi-episode execution",
+  "schema_version": "talos.ai-exploratory-engineering-readiness.v1",
+  "source_sha256": "bcc3db91faf646efc0ee3023421d10291de00ecac8ce27f032c8c4f7d0b6c2f8",
+  "verified_live_driver_limit": {
+    "conversations": 1,
+    "model_requests": 4,
+    "requires_separate_genuine_scope_and_RUN": true
+  }
+}
