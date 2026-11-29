@@ -32,6 +32,9 @@ def test_package_discovery_grants_only_literal_outer_directory(layout):
     assert '(literal '+json.dumps(str(outer))+')' in profile
     assert '(subpath '+json.dumps(str(outer))+')' not in profile
     assert '(subpath '+json.dumps(str(outer.parent))+')' not in profile
+    from talos.pilot.mlx_assets import runtime_lock
+    assert '(literal '+json.dumps(str(runtime_lock()))+')' in profile
+    assert '(literal '+json.dumps(str(outer/'pyproject.toml'))+')' not in profile
 
 @pytest.mark.parametrize('kind',['archive','archive_child','archive_parent','asset','asset_child','alias','parent_alias','dotdot','relative','shared_parent'])
 def test_location_escape_and_overlap_denied(layout,kind):
