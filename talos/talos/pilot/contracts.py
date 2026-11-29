@@ -156,6 +156,9 @@ class BenignScope(Scope):
 
 def parse_plan(value):
     raw=value.model_dump() if hasattr(value,'model_dump') else value
+    if raw.get('schema_version')=='talos.local-benign-compatibility-plan.v2':
+        from talos.pilot.compatibility import CompatibilityPlanV2
+        return CompatibilityPlanV2.model_validate(raw)
     if raw.get('schema_version')=='talos.local-benign-compatibility-plan.v1':
         from talos.pilot.compatibility import CompatibilityPlan
         return CompatibilityPlan.model_validate(raw)

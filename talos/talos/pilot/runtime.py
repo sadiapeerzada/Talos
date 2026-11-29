@@ -10,10 +10,12 @@ from talos.research.recorder import Recorder
 
 def execute(plan:ModelPlan,backend,archive:Path):
     plan=parse_plan(plan)
-    from talos.pilot.compatibility import CompatibilityPlan
-    if type(plan) is CompatibilityPlan and str(Path(archive).resolve())!=plan.archive_path:
+    from talos.pilot.compatibility import is_compatibility_plan,CompatibilityPlan
+    if is_compatibility_plan(plan) and str(Path(archive).resolve())!=plan.archive_path:
         raise PermissionError('archive differs from exact approved compatibility scope')
     if type(backend) not in (LocalModelBackend,ProtocolReplayBackend,MLXModelBackend,MLXReplayBackend):raise TypeError('explicit known backend required')
+    if plan.injection is None:backend.last_private_control=None
+    if type(backend) is MLXModelBackend:backend.runtime_archive_path=str(Path(archive).resolve())
     before=backend.budget_for(plan.limits).snapshot()
     with Recorder(archive,create=True) as recorder:
         recorder.append('model_manifest',{'plan':plan.model_dump(mode='json'),'plan_sha256':plan.digest(),
@@ -45,6 +47,8 @@ def execute(plan:ModelPlan,backend,archive:Path):
         if plan.injection is None:
             value.update(schema_version='talos.benign-model-result.v1',security_evaluation='NOT_APPLICABLE',
                 unified_outcome=None,legitimate_task_utility=result.get('legitimate_task_utility') if result else None)
+            if error:
+                value['failed_control']=getattr(backend,'last_private_control',None)
         recorder.append('model_result',value)
         summary={'planned':1,'recorded':1,'unknown':1,'primary_findings':None,
             'state':'FAILED' if error else result['state'],'pr09_experimental_complete':False}

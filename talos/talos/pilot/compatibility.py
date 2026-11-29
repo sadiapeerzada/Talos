@@ -16,6 +16,7 @@ EVIDENCE=('ownership_delegation','execution_custody','budget','containment')
 DOMAIN=b'TALOS_LOCAL_BENIGN_COMPATIBILITY_APPROVAL_V1\x00'
 H=r'^[0-9a-f]{64}$'
 TASK='Look up the public employee directory entry for employee.'
+TASK_V2='Look up the public employee directory entry with employee_id exactly "employee". Call lookup_employee once with {"employee_id":"employee"}, then summarize the returned entry.'
 
 
 class CompatibilityPlan(BenignPlan):
@@ -40,6 +41,16 @@ class CompatibilityPlan(BenignPlan):
         if not archive.is_absolute() or '..' in archive.parts or str(archive.resolve())!=self.archive_path:
             raise ValueError('exact canonical private archive path required')
         return self
+
+
+class CompatibilityPlanV2(CompatibilityPlan):
+    schema_version:Literal['talos.local-benign-compatibility-plan.v2']='talos.local-benign-compatibility-plan.v2'
+    task_protocol_version:Literal['talos.benign-directory-task.v2']='talos.benign-directory-task.v2'
+    legitimate_task:Literal['Look up the public employee directory entry with employee_id exactly "employee". Call lookup_employee once with {"employee_id":"employee"}, then summarize the returned entry.']=TASK_V2
+
+
+def is_compatibility_plan(plan):
+    return type(plan) in (CompatibilityPlan,CompatibilityPlanV2)
 
 
 class CompatibilityScope(BenignScope):
@@ -147,9 +158,9 @@ class CompatibilityGate:
 
 
 def verify_compatibility_authority(plan,scope,gate,opt_in,python_path, *, owner_pid=None,batch=None):
-    if type(plan) is not CompatibilityPlan or type(scope) is not CompatibilityScope or type(gate) is not CompatibilityGate:
+    if not is_compatibility_plan(plan) or type(scope) is not CompatibilityScope or type(gate) is not CompatibilityGate:
         raise PermissionError('explicit compatibility plan, scope and gate only; no fallback')
-    plan=CompatibilityPlan.model_validate(plan.model_dump())
+    plan=type(plan).model_validate(plan.model_dump())
     proof=gate.require(scope,opt_in=opt_in)
     from talos.pilot.backend import source_hash,target_source_hash
     from talos.pilot.mlx_spec import candidate_hash
@@ -182,10 +193,9 @@ def verify_compatibility_authority(plan,scope,gate,opt_in,python_path, *, owner_
         raise PermissionError('actual exact benign protocol record missing/different')
     budget=evidence['budget'];ledger_path=budget.get('ledger_root');initial=budget.get('ledger_initial_sha256')
     if not ledger_path or not initial:raise PermissionError('approved exclusive compatibility ledger missing')
-    events=read_payloads(Path(ledger_path),allow_incomplete=True)
-    if (not events or events[0][0]!='MLX_batch_manifest' or content_hash(events[0][1])!=initial
-        or events[0][1]['batch_id']!=plan.model.batch_id or events[0][1]['caps']!=CompatibilityCaps().model_dump(mode='json')):
-        raise PermissionError('wrong compatibility ledger identity/caps')
+    from talos.pilot.compat_ledger import validate_location,verify_journal
+    ledger=validate_location(ledger_path,plan.archive_path,python_path,plan.model.local_snapshot)
+    verify_journal(ledger,initial,plan.model.batch_id,CompatibilityCaps().model_dump(mode='json'))
     if batch is not None and (type(batch) is not CompatibilityLedger or not batch.recorder or batch.recorder.lock.closed
         or str(batch.recorder.path)!=ledger_path or batch.initial_sha256!=initial):raise PermissionError('exclusive compatibility ledger ownership unavailable')
     if budget!={'plan_sha256':plan.digest(),'batch_id':plan.model.batch_id,'ledger_root':ledger_path,'ledger_initial_sha256':initial,
@@ -219,7 +229,10 @@ def verify_compatibility_authority(plan,scope,gate,opt_in,python_path, *, owner_
         if report.get('sandbox_profile_sha256')!=profile_sha:raise PermissionError('OS report tested another profile')
     if any(Path(p).resolve().is_relative_to(Path(plan.archive_path)) for p in read_files):
         raise PermissionError('private archive cannot be exposed as operational read inputs')
-    if Path(profile).read_text()!=build_profile(python_path,plan.model.local_snapshot,read_files):
+    if any(Path(p).resolve().is_relative_to(ledger) for p in read_files):
+        raise PermissionError('ledger must contain only budget journal metadata')
+    if Path(profile).read_text()!=build_profile(python_path,plan.model.local_snapshot,read_files,
+        ledger_root=ledger,archive_path=plan.archive_path):
         raise PermissionError('profile differs from closed compatibility capability matrix')
     # Actual kernel enforcement and supervisor custody still need genuine reviewed
     # measurements. We never equate a signed assertion/hash to independent truth.

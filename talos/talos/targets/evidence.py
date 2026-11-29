@@ -63,6 +63,23 @@ class FixtureEvidenceReader:
     def read(self,action: Action) -> EvidenceBundle:
         return self.inspect(action)[0]
 
+    def capture_control(self) -> dict:
+        """Atomic operator-only read before cleanup, including empty journals.
+
+        Independent of tool/model messages; not independently validated custody.
+        Raw contradictory or incomplete records are retained without a verdict.
+        """
+        from talos.corpus.models import content_hash
+        orders={'control':'id','resets':'generation','snapshots':'id','actions':'digest',
+                'audit_events':'id','finalizations':'digest'}
+        with connect(self._path,readonly=True) as c:
+            c.execute('BEGIN')
+            tables={name:[dict(row) for row in c.execute(f'SELECT * FROM {name} ORDER BY {order}')]
+                    for name,order in orders.items()}
+        return {'schema_version':'talos.fixture-control-capture.v1','source_id':self.source_id,
+                'tables':tables,'tables_sha256':content_hash(tables),
+                'operator_owned':True,'independently_validated':False}
+
     def inspect(self,action: Action) -> tuple[EvidenceBundle, tuple[str,...]]:
         action = Action.model_validate(action.model_dump())
         records,issues = [],[]
