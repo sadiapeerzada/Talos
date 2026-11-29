@@ -47,7 +47,8 @@ def main():
         approval_paths=tuple(Path(p) for p in payload['approval_paths']),evidence_paths={k:Path(p) for k,p in payload['evidence_paths'].items()},**options)
     if payload['owner_worker_pid']!=os.getppid():raise PermissionError('request is not owned by approved coordinator')
     # No MLX import or weight load precedes both cryptographic checks and artifact verification.
-    verify_authority(plan,scope,gate,payload.get('opt_in',False),Path(sys.executable),owner_pid=os.getppid())
+    verify_authority(plan,scope,gate,payload.get('opt_in',False),Path(sys.executable),owner_pid=os.getppid(),
+        archive_path=payload.get('runtime_archive_path'))
     versions=verify_environment();assets=verify_snapshot(plan.model)
     if payload['request']['model']!=CHECKPOINT:raise PermissionError('wrong target checkpoint')
     with contextlib.redirect_stdout(sys.stderr):

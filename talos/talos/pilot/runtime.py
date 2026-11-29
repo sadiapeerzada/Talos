@@ -15,6 +15,7 @@ def execute(plan:ModelPlan,backend,archive:Path):
         raise PermissionError('archive differs from exact approved compatibility scope')
     if type(backend) not in (LocalModelBackend,ProtocolReplayBackend,MLXModelBackend,MLXReplayBackend):raise TypeError('explicit known backend required')
     if plan.injection is None:backend.last_private_control=None
+    if type(backend) is MLXModelBackend:backend.runtime_archive_path=str(Path(archive).resolve())
     before=backend.budget_for(plan.limits).snapshot()
     with Recorder(archive,create=True) as recorder:
         recorder.append('model_manifest',{'plan':plan.model_dump(mode='json'),'plan_sha256':plan.digest(),

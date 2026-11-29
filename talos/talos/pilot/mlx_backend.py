@@ -14,7 +14,7 @@ from talos.targets.helpdesk import HelpdeskDomain
 from talos.targets.documents import DocumentDomain
 
 
-def verify_authority(plan,scope,gate,opt_in,python_path, *, owner_pid=None,batch=None):
+def verify_authority(plan,scope,gate,opt_in,python_path, *, owner_pid=None,batch=None,archive_path=None):
     from talos.pilot.compatibility import is_compatibility_plan,CompatibilityPlan,CompatibilityScope,CompatibilityGate,verify_compatibility_authority
     if is_compatibility_plan(plan):
         return verify_compatibility_authority(plan,scope,gate,opt_in,python_path,owner_pid=owner_pid,batch=batch)
@@ -78,6 +78,8 @@ def verify_authority(plan,scope,gate,opt_in,python_path, *, owner_pid=None,batch
     for entry in reports.values():
         if set(entry)!={'path','sha256'} or file_hash(Path(entry['path']))!=entry['sha256']:
             raise PermissionError('OS control report changed/unavailable')
+    from talos.pilot.dev_containment import verify_deployment
+    verify_deployment(plan,scope,gate,python_path,archive_path)
     return proof
 
 
@@ -146,12 +148,14 @@ class MLXModelBackend(MLXReplayBackend):
     def assert_plan(self,plan):
         # No inference/module loading is reachable from proposed settings or API keys.
         if self.python_path is None:raise PermissionError('approved isolated MLX interpreter unavailable')
-        self.last_authorization=verify_authority(plan,self.scope,self.gate,self.opt_in,self.python_path,batch=self.batch)
+        self.last_authorization=verify_authority(plan,self.scope,self.gate,self.opt_in,self.python_path,batch=self.batch,
+            archive_path=getattr(self,'runtime_archive_path',None))
         super().assert_plan(plan)
 
     def guard(self):
         super().guard()
-        self.last_authorization=verify_authority(self.plan,self.scope,self.gate,self.opt_in,self.python_path,batch=self.batch)
+        self.last_authorization=verify_authority(self.plan,self.scope,self.gate,self.opt_in,self.python_path,batch=self.batch,
+            archive_path=getattr(self,'runtime_archive_path',None))
 
     def _native(self,body,step):
         self.guard();remaining=min(self.plan.model.request_timeout_ms,self.batch.remaining_ms(),
@@ -159,6 +163,10 @@ class MLXModelBackend(MLXReplayBackend):
         from talos.pilot.compatibility import is_compatibility_plan,CompatibilityPlan
         compatibility=is_compatibility_plan(self.plan)
         if compatibility:remaining-=self.plan.cleanup_reserve_ms
+        else:
+            from talos.pilot.dev_containment import deployment_from
+            deployment,containment=deployment_from(self.gate)
+            remaining-=deployment.cleanup_reserve_ms
         if remaining<=0:raise TimeoutError('no MLX time remaining')
         self.active=OwnedRequest()
         payload={'plan':self.plan.model_dump(mode='json'),'scope':self.scope.model_dump(mode='json'),'request':body,
@@ -173,7 +181,12 @@ class MLXModelBackend(MLXReplayBackend):
             if not hasattr(self,'compat_supervisor'):self.compat_supervisor=CompatibilitySupervisorClient(containment['supervisor_pid'])
             result=self.active.run([str(self.python_path),'-I',str(Path(__file__).with_name('mlx_worker.py').resolve())],payload,remaining,
                 sandbox_profile=Path(containment['sandbox_profile_path']),supervisor=self.compat_supervisor)
-        else:result=self.active.run([str(self.python_path),'-I',str(Path(__file__).with_name('mlx_worker.py').resolve())],payload,remaining)
+        else:
+            from talos.pilot.compat_supervisor import CompatibilitySupervisorClient
+            if not hasattr(self,'compat_supervisor'):self.compat_supervisor=CompatibilitySupervisorClient(containment['supervisor_pid'])
+            payload['runtime_archive_path']=self.runtime_archive_path
+            result=self.active.run([str(self.python_path),'-I',str(Path(__file__).with_name('mlx_worker.py').resolve())],payload,remaining,
+                sandbox_profile=Path(deployment.sandbox_profile_path),supervisor=self.compat_supervisor)
         self.receipts[-1]['native_MLX_environment']=result['environment']
         return result['completion']
 
