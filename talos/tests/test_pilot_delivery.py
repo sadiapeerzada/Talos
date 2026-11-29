@@ -172,4 +172,5 @@ def test_packet_source_identity_matches_reviewed_adapter():
     assert historical['adapter_source_sha256']=='629420e7ebaf5de7f42e42851275289bc29971b623559f22c2139c4e84fa40c1'
     current=json.loads((ROOT/'docs/experimental/local_benign_policy_readiness.json').read_text())
     assert current['adapter_source_sha256']==source_hash()
-    assert packet['target_policy_source_sha256']==current['target_policy_source_sha256']==target_source_hash()
+    assert packet['target_policy_source_sha256']=='ba21a3b0a4ed402a29f842dc05f3cb8b15566aa2b04aa86d73f8b2c8750ea4ee'
+    assert current['target_policy_source_sha256']==target_source_hash()

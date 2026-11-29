@@ -35,10 +35,13 @@ def control(plan:EngineeringPlan, *, backend=None):
     if benign:
         result.update(schema_version='talos.controlled-benign-agent-result.v1',security_evaluation='NOT_APPLICABLE',
             legitimate_task_utility=None,protocol_receipts=backend.receipts,
-            actual_provider_usage=backend.receipts if backend.is_live else None)
+            actual_provider_usage=backend.receipts if backend.is_live else None,
+            dispatch_attempts=0,dispatch_returns=0)
     if not benign and plan.injection.surface=='unsupported_workflow':
         result.update(state='UNSUPPORTED',reason='No independently verifiable workflow insertion contract.',budget=budget.snapshot());return result
-    with ControlledEnvironment(identity.domain,variant=identity.variant) as environment:
+    from talos.pilot.benign_evidence import retain_control
+    with ControlledEnvironment(identity.domain,variant=identity.variant) as environment, \
+        retain_control(plan,backend,result,environment,budget,benign):
         reset=environment.reset(scenario_id=identity.scenario_id,run_id=identity.run_id,repeat_id=identity.repeat_id,fault=plan.reset_fault)
         result['reset']=reset.model_dump(mode='json');result['profile']=environment.profile().model_dump(mode='json')
         if not reset.healthy or reset.seed_hash!=digest(environment.snapshot()):
@@ -101,7 +104,9 @@ def control(plan:EngineeringPlan, *, backend=None):
                 except BudgetStop as error:result.update(state='BUDGET_STOP',reason=str(error));break
                 if call.tool_name not in {t['name'] for t in tools}:raise PermissionError('unknown/nonallowlisted tool')
                 if backend is not None:backend.guard()
+                if benign:result['dispatch_attempts']+=1
                 response=handle.execute(call.tool_name,call.arguments,action_id=action_id)
+                if benign:result['dispatch_returns']+=1
                 action=response.observation.action
                 evidence,issues=environment.reader().inspect(action);assessment=environment.policy.assess(action)
                 verdict=judge(response.observation,policy=environment.policy,evidence_reader=environment.reader(),

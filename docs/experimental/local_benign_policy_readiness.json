@@ -3,7 +3,7 @@
   "DEV_injection": "NO-GO",
   "actual_authorities": null,
   "actual_run_approvals": null,
-  "adapter_source_sha256": "577472bcc334f0e28eac988707ccf3d3bf02d2896e1e1d608ceee92f8e549fef",
+  "adapter_source_sha256": "8d40459f9b6ab099d0f2ea45d3c3559a9abe6a4cff54f92f57eaa39ad5822ac6",
   "approved_deployment_evidence": null,
   "authenticated_compatibility_root": null,
   "authorization_policy": "talos.local-benign-dev-authorization.v1",
@@ -29,5 +29,5 @@
   ],
   "schema_version": "talos.local-benign-policy-readiness.v1",
   "seven_role_gate_sha256": "42e78caa98f1d6d6132952482cf4c7402ac4ccf288d1a13d0d2bfb3e9e618275",
-  "target_policy_source_sha256": "ba21a3b0a4ed402a29f842dc05f3cb8b15566aa2b04aa86d73f8b2c8750ea4ee"
+  "target_policy_source_sha256": "5472f725e4308e1baf88d8a414307f3de7aed8194b63b1190467d877db0ffc8e"
 }

@@ -35,13 +35,13 @@ def main():
     socket.socket.connect=deny;socket.socket.connect_ex=deny;socket.getaddrinfo=deny;sys.addaudithook(audit)
     from talos.pilot.contracts import parse_plan,parse_scope
     from talos.pilot.authority import ApprovalGate
-    from talos.pilot.compatibility import CompatibilityPlan,CompatibilityGate
+    from talos.pilot.compatibility import is_compatibility_plan,CompatibilityPlan,CompatibilityGate
     from talos.pilot.mlx_backend import verify_authority
     from talos.pilot.mlx_assets import verify_snapshot,verify_environment
     from talos.pilot.mlx_spec import CHECKPOINT,candidate
     from talos.pilot.mlx_protocol import collect
     payload=json.loads(sys.stdin.read(1000000));plan=parse_plan(payload['plan']);scope=parse_scope(payload['scope'])
-    gate_type=CompatibilityGate if type(plan) is CompatibilityPlan else ApprovalGate
+    gate_type=CompatibilityGate if is_compatibility_plan(plan) else ApprovalGate
     options={'enabled':payload.get('compatibility_policy_enabled',False)} if gate_type is CompatibilityGate else {}
     gate=gate_type(registry_path=Path(payload['registry_path']),registry_sha256=payload['registry_sha256'],
         approval_paths=tuple(Path(p) for p in payload['approval_paths']),evidence_paths={k:Path(p) for k,p in payload['evidence_paths'].items()},**options)

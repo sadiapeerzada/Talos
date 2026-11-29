@@ -27,6 +27,16 @@ def replay(path:Path, *, expected_seal:str):
     if control and (control.get('protocol_receipts',[])!=receipts or control['actual_provider_usage']!=(receipts if live else None)):
         raise IntegrityError('control and normalized provider receipts differ')
     domain=HelpdeskDomain() if plan.identity.domain=='it-helpdesk' else DocumentDomain()
+    if benign:
+        from talos.pilot.benign_evidence import validate_capture
+        if control:validate_capture(control)
+        failed=value.get('failed_control')
+        if failed:
+            if (not value['failure_class'] or control is not None or failed.get('state')!='FAILED'
+                or failed.get('failure_class')!=value['failure_class'] or failed.get('plan_sha256')!=plan.digest()
+                or failed.get('identity')!=plan.identity.model_dump(mode='json')):
+                raise IntegrityError('failed-control scope/state altered')
+            validate_capture(failed)
     seen=set();tokens_in=tokens_out=debit=0;decoded=[]
     for step,receipt in enumerate(receipts):
         if receipt['basis']!=('local_provider_response' if live else 'software_protocol_fixture_not_provider_measurements'):
@@ -34,8 +44,8 @@ def replay(path:Path, *, expected_seal:str):
         if receipt['basis']=='local_provider_response':
             from talos.pilot.contracts import Scope
             scope=parse_scope(manifest['approval_scope']);proof=receipt.get('authorization')
-            from talos.pilot.compatibility import CompatibilityPlan,CompatibilityScope,POLICY,RIGHTS
-            compatibility=type(plan) is CompatibilityPlan
+            from talos.pilot.compatibility import is_compatibility_plan,CompatibilityPlan,CompatibilityScope,POLICY,RIGHTS
+            compatibility=is_compatibility_plan(plan)
             valid=(proof and proof.get('scope_sha256')==scope.digest() and
                 ((type(scope) is CompatibilityScope and proof.get('authorization_policy')==POLICY and proof.get('status')=='VERIFIED_SUPPLIED_COMPATIBILITY_RECORDS'
                   and set(proof.get('responsibilities',[]))==set(RIGHTS) and len(proof.get('approval_sha256',[]))>=1
@@ -56,8 +66,8 @@ def replay(path:Path, *, expected_seal:str):
             from talos.pilot.mlx_protocol import NativeCompletion,normalize
             request_id='mlx-request-'+hashlib.sha256((plan.digest()+':'+str(step)+':'+json.dumps(receipt['request'],sort_keys=True)).encode()).hexdigest()
             native=NativeCompletion.model_validate(receipt.get('native_MLX_completion'))
-            from talos.pilot.compatibility import CompatibilityPlan
-            if live and type(plan) is CompatibilityPlan:
+            from talos.pilot.compatibility import is_compatibility_plan,CompatibilityPlan
+            if live and is_compatibility_plan(plan):
                 prompt=receipt.get('native_MLX_environment',{}).get('exact_prompt',{})
                 ids=prompt.get('prompt_token_ids')
                 if (not isinstance(ids,list) or any(type(t) is not int for t in ids) or len(ids)!=native.prompt_tokens
@@ -76,6 +86,16 @@ def replay(path:Path, *, expected_seal:str):
             'currency':plan.model.currency,'cost_basis':plan.model.cost_basis,'price_schedule_sha256':plan.model.price_schedule_sha256}
         if receipt['usage']!=expected or receipt['actual_cost_microunits'] is not None:raise IntegrityError('usage/cost normalization differs')
         tokens_in+=usage.prompt_tokens;tokens_out+=usage.completion_tokens;debit+=expected['budget_debit_microunits']
+    if benign and value.get('failed_control'):
+        failed=value['failed_control']
+        requests=[e for e in failed['public_trace'] if e['kind']=='model_request']
+        if len(requests)!=len(receipts):raise IntegrityError('failed request count differs')
+        for request,receipt in zip(requests,receipts):
+            if encode(request['request'],plan.model)!=receipt['request']:
+                raise IntegrityError('failed request history differs')
+        packets=[Packet.model_validate(p) for p in failed['private_packets']]
+        for packet in packets:replay_packet(packet)
+        validate_history(plan,failed,domain,decoded,packets)
     if control:
         if control['plan_sha256']!=plan.digest() or control['identity']!=plan.identity.model_dump(mode='json') or control['primary_eligible'] is not False:
             raise IntegrityError('cross-arm/run identity')

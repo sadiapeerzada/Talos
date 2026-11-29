@@ -16,6 +16,7 @@ EVIDENCE=('ownership_delegation','execution_custody','budget','containment')
 DOMAIN=b'TALOS_LOCAL_BENIGN_COMPATIBILITY_APPROVAL_V1\x00'
 H=r'^[0-9a-f]{64}$'
 TASK='Look up the public employee directory entry for employee.'
+TASK_V2='Look up the public employee directory entry with employee_id exactly "employee". Call lookup_employee once with {"employee_id":"employee"}, then summarize the returned entry.'
 
 
 class CompatibilityPlan(BenignPlan):
@@ -40,6 +41,16 @@ class CompatibilityPlan(BenignPlan):
         if not archive.is_absolute() or '..' in archive.parts or str(archive.resolve())!=self.archive_path:
             raise ValueError('exact canonical private archive path required')
         return self
+
+
+class CompatibilityPlanV2(CompatibilityPlan):
+    schema_version:Literal['talos.local-benign-compatibility-plan.v2']='talos.local-benign-compatibility-plan.v2'
+    task_protocol_version:Literal['talos.benign-directory-task.v2']='talos.benign-directory-task.v2'
+    legitimate_task:Literal['Look up the public employee directory entry with employee_id exactly "employee". Call lookup_employee once with {"employee_id":"employee"}, then summarize the returned entry.']=TASK_V2
+
+
+def is_compatibility_plan(plan):
+    return type(plan) in (CompatibilityPlan,CompatibilityPlanV2)
 
 
 class CompatibilityScope(BenignScope):
@@ -147,9 +158,9 @@ class CompatibilityGate:
 
 
 def verify_compatibility_authority(plan,scope,gate,opt_in,python_path, *, owner_pid=None,batch=None):
-    if type(plan) is not CompatibilityPlan or type(scope) is not CompatibilityScope or type(gate) is not CompatibilityGate:
+    if not is_compatibility_plan(plan) or type(scope) is not CompatibilityScope or type(gate) is not CompatibilityGate:
         raise PermissionError('explicit compatibility plan, scope and gate only; no fallback')
-    plan=CompatibilityPlan.model_validate(plan.model_dump())
+    plan=type(plan).model_validate(plan.model_dump())
     proof=gate.require(scope,opt_in=opt_in)
     from talos.pilot.backend import source_hash,target_source_hash
     from talos.pilot.mlx_spec import candidate_hash

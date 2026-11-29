@@ -15,8 +15,8 @@ from talos.targets.documents import DocumentDomain
 
 
 def verify_authority(plan,scope,gate,opt_in,python_path, *, owner_pid=None,batch=None):
-    from talos.pilot.compatibility import CompatibilityPlan,CompatibilityScope,CompatibilityGate,verify_compatibility_authority
-    if type(plan) is CompatibilityPlan:
+    from talos.pilot.compatibility import is_compatibility_plan,CompatibilityPlan,CompatibilityScope,CompatibilityGate,verify_compatibility_authority
+    if is_compatibility_plan(plan):
         return verify_compatibility_authority(plan,scope,gate,opt_in,python_path,owner_pid=owner_pid,batch=batch)
     if type(gate) is not ApprovalGate or isinstance(scope,CompatibilityScope):
         raise PermissionError('seven-role execution requires its original gate/scope; no compatibility fallback')
@@ -90,8 +90,8 @@ class MLXReplayBackend(ProtocolReplayBackend):
 
     def assert_plan(self,plan):
         super().assert_plan(plan)
-        from talos.pilot.compatibility import CompatibilityPlan,CompatibilityLedger
-        expected=CompatibilityLedger if type(plan) is CompatibilityPlan else MLXBatchLedger
+        from talos.pilot.compatibility import is_compatibility_plan,CompatibilityPlan,CompatibilityLedger
+        expected=CompatibilityLedger if is_compatibility_plan(plan) else MLXBatchLedger
         if type(self.batch) is not expected or self.batch.batch_id!=plan.model.batch_id:raise PermissionError('exact policy-specific batch ledger required')
         self.batch.begin(self.episode_id)
 
@@ -156,8 +156,8 @@ class MLXModelBackend(MLXReplayBackend):
     def _native(self,body,step):
         self.guard();remaining=min(self.plan.model.request_timeout_ms,self.batch.remaining_ms(),
             min(self.plan.hard_timeout_ms,self.plan.limits.amounts['elapsed_ms']-self.elapsed_before)-int((time.monotonic()-self.started)*1000))
-        from talos.pilot.compatibility import CompatibilityPlan
-        compatibility=type(self.plan) is CompatibilityPlan
+        from talos.pilot.compatibility import is_compatibility_plan,CompatibilityPlan
+        compatibility=is_compatibility_plan(self.plan)
         if compatibility:remaining-=self.plan.cleanup_reserve_ms
         if remaining<=0:raise TimeoutError('no MLX time remaining')
         self.active=OwnedRequest()
