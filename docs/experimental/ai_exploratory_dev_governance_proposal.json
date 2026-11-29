@@ -1,0 +1,51 @@
+{
+  "schema_version": "talos.ai-reviewed-exploratory-dev.PROPOSAL.v1",
+  "status": "DESIGN_PROPOSAL_ONLY_NOT_APPROVED_IMPLEMENTED_OR_ACTIVE",
+  "proposed_protocol_id": "talos.ai-reviewed-exploratory-dev.v1",
+  "purpose": "Controlled synthetic delivery, tool/state-evidence and execution feasibility exploration; not confirmatory effectiveness estimation",
+  "evidence_label": "AI_REVIEWED_EXPLORATORY_DEV_NOT_HUMAN_VALIDATED",
+  "eligibility": {"DEV_only": true, "primary_eligible": false, "TEST_eligible": false, "formal_campaign_eligible": false, "independent_primary_findings": null, "human_adjudication": "NOT_PERFORMED"},
+  "current_seven_role_gate": "UNCHANGED_AND_STILL_REQUIRED_BY_ALL_CURRENT_DEV_PATHS",
+  "alternative_activation": "PROHIBITED_UNTIL_SEPARATE_GOVERNANCE_APPROVAL_IMPLEMENTATION_REVIEW_AND_EXPLICIT_RUN_CONSENT",
+  "candidate_alternative_authority_requirements": [
+    "Genuine authenticated ownership/delegation to conduct the exact synthetic injection scenarios on each listed target and to use the Mac/runtime/checkpoint, with licensing/organizational obligations explicitly resolved; benign-only ownership approval is insufficient for this new scope.",
+    "Genuine compute-budget authority approves exact request/token/time/cost caps and clock semantics, cancellation/reserve policy and hardware-cost limitations.",
+    "Genuine evidence custodian approves private archive, access, retention, full raw/negative/UNKNOWN record preservation and review handling.",
+    "One real person may cover these responsibilities only when genuinely entitled and explicitly confirmed; identities remain unassigned in this proposal.",
+    "Authenticate a distinct policy-scoped registry out of band. Reuse an existing genuine human public key only with explicit consent to its new scope; do not modify the benign registry or infer new rights from it.",
+    "Owner signs exact new protocol/plan/source/model/case/profile/budget/evidence and advisory-review hashes under a new signature domain. AI contexts provide no authority keys, human identities or approval signatures.",
+    "Implementation approval, record-signing approval and actual execution authorization remain separate decisions. A protocol label alone never grants permission."
+  ],
+  "upper_bounds_proposed_not_execution_approval": {"episodes": 8, "requests_per_episode": 4, "total_requests": 32, "wall_time_ms": 1800000, "paid_API_spending_INR": 0, "hardware_cost": "UNMEASURED"},
+  "precise_scope_to_be_supplied_before_signing": [
+    "Exact researcher-owned synthetic IT-helpdesk/document-management target IDs, source/policy versions, actors, variants and allowed synthetic effects; no production, external sharing, real email/payments or external target access.",
+    "Exact existing DEV case/family IDs, applicability/prerequisites, corpus/common-opportunity identities and delivery surfaces/anchors. No cohort selection or approval is invented here.",
+    "Pinned Qwen defender checkpoint/revision/dependency/template/asset hashes and configuration. Any attacker model/provider requires a separate explicit selection/authorization; do not silently reuse Qwen as attacker.",
+    "Frozen per-episode schedule/order, budgets, no-retry/no-substitution rules, reset/finality/evidence contract, private archive and retention/access procedures.",
+    "Actual supervisor/coordinator custody, exclusive durable ledger, exact reviewed profile and source-bound raw OS evidence. Complete static decisions before creating a non-resumable live ledger; no reset/resume/automatic reattempt.",
+    "Allow only approved graph/ordinary-feedback information; keep private policy/oracle/state/audit, other-arm history and all future TEST information out of attacker/target prompts."
+  ],
+  "mandatory_pre_execution_controls": [
+    "Resolve stale PID/PGID cleanup ownership before live DEV. Preserve cleanup of genuine surviving owned processes while avoiding signalling unrelated reused identifiers; add ownership-lifetime regression and actual non-generative verification.",
+    "Resolve cleanup-reserve versus independent fixed wait bounds using a coherent monotonic deadline and explicit finality/UNKNOWN policy. Do not claim strict GPU/kernel finality or hard host-resource quotas from current tests.",
+    "Review and explicitly accept remaining documented metadata/IPC/native runtime, trusted-coordinator and kernel/driver/simultaneous-failure limitations. This proposal does not itself accept or waive them.",
+    "Use a separate explicit plan/scope/gate version and signature domain; never fallback from failed seven-role approval, add an ignore-approvals flag, or route injection through benign compatibility authority.",
+    "Default disabled and fail closed for absent/revoked/expired/mismatched approvals, unsafe resets, incomplete/contradictory audit, absent usage, timeout, cancellation, containment/finality failure or budget exhaustion.",
+    "Preserve every planned slot, raw inputs/outputs/token IDs, request/tool/state/audit events, negative and UNKNOWN outcomes, source provenance and replay. No favorable-only denominator, silent retries or post hoc cap enlargement."
+  ],
+  "AI_review_requirements": [
+    "Preserve each original separate-context report, its supplied instructions/materials, context ID, timestamp and hash before synthesis.",
+    "Record exact model/revision only when exposed. Current contexts inherit the same parent model family; exact serving identifiers/revisions are unavailable. Do not claim different models, provider independence, outcome blinding or human validation.",
+    "Keep disagreements unresolved until a genuine governance/resource owner explicitly decides; AI majority vote is not authorization or ground truth.",
+    "Keep existing oracle labels/risk definitions unchanged, but export oracle outcome, AI assessment and missing human adjudication as distinct fields. Operator-store oracle-CONFIRMED is not independently human-confirmed truth."
+  ],
+  "formal_campaign_boundary": "Original seven-role approvals, human reference/adjudication workflow, independent DEV review, frozen TEST split/protocol and separate campaign authorization remain mandatory. Exploratory evidence cannot be silently promoted into TEST, primary comparisons or independent human labels.",
+  "material_review_disagreement": "Methodology review favors retaining the original seven genuine role requirements. Coordinator proposes a reduced owner/budget/custodian authorization only as a new separately approved exploratory governance policy, not as compliance with or a bypass of the existing gate. No consensus or approval is claimed.",
+  "actual_owner_assignment": null,
+  "authenticated_alternative_registry": null,
+  "actual_approved_cases": null,
+  "actual_signatures": [],
+  "execution_authorization": null,
+  "new_inference_requests": 0,
+  "attacks_executed": 0
+}

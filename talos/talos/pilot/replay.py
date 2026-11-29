@@ -13,6 +13,7 @@ from talos.targets.documents import DocumentDomain
 
 def replay(path:Path, *, expected_seal:str):
     events=read_payloads(path,expected_seal=expected_seal)
+    finality=events.pop()[1] if events and events[-1][0]=='model_finality' else None
     if [k for k,v in events]!=['model_manifest','model_intent','model_result','model_summary']:raise IntegrityError('incomplete model archive')
     manifest=events[0][1];plan=parse_plan(manifest['plan']);value=events[2][1];benign=plan.injection is None
     if manifest['plan_sha256']!=plan.digest() or manifest['primary_eligible'] is not False:raise IntegrityError('model manifest altered')
@@ -23,6 +24,12 @@ def replay(path:Path, *, expected_seal:str):
         raise IntegrityError('benign result mislabeled as security evaluation')
     control=value['control'];receipts=value['protocol_receipts']
     live=manifest['execution_basis']=='local_model_DEV'
+    if manifest.get('finality_contract') is not None:
+        if not live or manifest['finality_contract']!='talos.model-finality.v1':raise IntegrityError('invalid finality contract')
+        from talos.pilot.finality import verify_timely
+        if value['failure_class'] is None or (Path(path)/'model-finality.json').exists():
+            if not finality or set(finality)!={'schema_version','evidence_at'} or finality['schema_version']!='talos.model-finality.v1':raise IntegrityError('missing finality deadline binding')
+            verify_timely(path,expected_seal,evidence_at=finality['evidence_at'])
     if value['actual_provider_usage']!=(receipts if live else None):raise IntegrityError('fabricated or mismatched actual provider usage')
     if control and (control.get('protocol_receipts',[])!=receipts or control['actual_provider_usage']!=(receipts if live else None)):
         raise IntegrityError('control and normalized provider receipts differ')

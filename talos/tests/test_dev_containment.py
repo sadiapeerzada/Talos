@@ -53,6 +53,7 @@ def test_dev_native_passes_exact_sandbox_and_supervisor(tmp_path,monkeypatch):
     monkeypatch.setattr('talos.pilot.dev_containment.deployment_from',lambda gate:(d,{'supervisor_pid':123}))
     class Client:
         def __init__(self,pid):self.pid=pid
+        def bind_deadlines(self,deadlines):self.bound=deadlines
     class Request:
         def run(self,command,payload,timeout_ms,**kwargs):
             calls.append((command,payload,timeout_ms,kwargs));return {'environment':{'software_only':True},'completion':{'software_only':True}}
@@ -62,7 +63,8 @@ def test_dev_native_passes_exact_sandbox_and_supervisor(tmp_path,monkeypatch):
     assert command[0]=='/pinned/python' and command[1]=='-I'
     assert kwargs['sandbox_profile']==Path(d.sandbox_profile_path) and kwargs['supervisor'].pid==123
     assert payload['runtime_archive_path']==d.archive_path and 'compatibility_policy_enabled' not in payload
-    assert 0<remaining<=p.model.request_timeout_ms-d.cleanup_reserve_ms
+    assert kwargs['cleanup_deadline']==backend.deadlines().worker_at
+    assert 0<remaining<=p.model.request_timeout_ms
 
 def test_dev_missing_deployment_cannot_reach_native_spawn(tmp_path,monkeypatch):
     p=plan();backend=MLXModelBackend(p,scope(p),batch=MLXBatchLedger(p.model.batch_id),gate=ApprovalGate(),python_path=Path('/unused'))

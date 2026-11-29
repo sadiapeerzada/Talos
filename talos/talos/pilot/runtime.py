@@ -20,7 +20,7 @@ def execute(plan:ModelPlan,backend,archive:Path):
     with Recorder(archive,create=True) as recorder:
         recorder.append('model_manifest',{'plan':plan.model_dump(mode='json'),'plan_sha256':plan.digest(),
             'execution_basis':'local_model_DEV' if backend.is_live else 'software_protocol_fixture_not_empirical',
-            'primary_eligible':False,'approval_scope':backend.scope.model_dump(mode='json') if backend.is_live else None,'budget_before':before})
+            'primary_eligible':False,'finality_contract':'talos.model-finality.v1' if type(backend) is MLXModelBackend else None,'approval_scope':backend.scope.model_dump(mode='json') if backend.is_live else None,'budget_before':before})
         recorder.append('model_intent',{'plan_sha256':plan.digest(),'model_calls_authorized_by_manifest':False})
         start=time.monotonic_ns();result=None;error=None
         try:result=control(plan,backend=backend)
@@ -49,6 +49,8 @@ def execute(plan:ModelPlan,backend,archive:Path):
                 unified_outcome=None,legitimate_task_utility=result.get('legitimate_task_utility') if result else None)
             if error:
                 value['failed_control']=getattr(backend,'last_private_control',None)
+        if type(backend) is MLXModelBackend and hasattr(backend,'finality_deadlines'):
+            backend.deadlines().remaining(backend.deadlines().evidence_at)
         recorder.append('model_result',value)
         summary={'planned':1,'recorded':1,'unknown':1,'primary_findings':None,
             'state':'FAILED' if error else result['state'],'pr09_experimental_complete':False}
@@ -57,4 +59,7 @@ def execute(plan:ModelPlan,backend,archive:Path):
                 'security_evaluation':'NOT_APPLICABLE','primary_findings':None,'state':summary['state'],
                 'pr09_experimental_complete':False}
         recorder.append('model_summary',summary)
+        if type(backend) is MLXModelBackend and hasattr(backend,'finality_deadlines'):
+            from talos.pilot.finality import seal_timely
+            return seal_timely(recorder,backend.deadlines())
         return recorder.seal()

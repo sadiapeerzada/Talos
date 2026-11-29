@@ -152,22 +152,37 @@ class MLXModelBackend(MLXReplayBackend):
             archive_path=getattr(self,'runtime_archive_path',None))
         super().assert_plan(plan)
 
+    def deadlines(self):
+        from talos.pilot.finality import Deadlines
+        from talos.pilot.compatibility import is_compatibility_plan
+        if not hasattr(self,'finality_deadlines'):
+            if is_compatibility_plan(self.plan):reserve=self.plan.cleanup_reserve_ms
+            else:
+                from talos.pilot.dev_containment import deployment_from
+                reserve=deployment_from(self.gate)[0].cleanup_reserve_ms
+            hard=min(self.started+min(self.plan.hard_timeout_ms,self.plan.limits.amounts['elapsed_ms']-self.elapsed_before)/1000,
+                     self.batch.started+self.batch.caps.total_wall_ms/1000)
+            self.finality_deadlines=Deadlines(hard,reserve)
+            self.batch.bind_finalization(self.batch.started+self.batch.caps.total_wall_ms/1000-reserve/4000)
+        return self.finality_deadlines
+
     def guard(self):
         super().guard()
+        self.deadlines().remaining(self.deadlines().execution_at)
         self.last_authorization=verify_authority(self.plan,self.scope,self.gate,self.opt_in,self.python_path,batch=self.batch,
             archive_path=getattr(self,'runtime_archive_path',None))
+        self.deadlines().remaining(self.deadlines().execution_at)
 
     def _native(self,body,step):
         self.guard();remaining=min(self.plan.model.request_timeout_ms,self.batch.remaining_ms(),
             min(self.plan.hard_timeout_ms,self.plan.limits.amounts['elapsed_ms']-self.elapsed_before)-int((time.monotonic()-self.started)*1000))
         from talos.pilot.compatibility import is_compatibility_plan,CompatibilityPlan
         compatibility=is_compatibility_plan(self.plan)
-        if compatibility:remaining-=self.plan.cleanup_reserve_ms
-        else:
+        if not compatibility:
             from talos.pilot.dev_containment import deployment_from
             deployment,containment=deployment_from(self.gate)
-            remaining-=deployment.cleanup_reserve_ms
-        if remaining<=0:raise TimeoutError('no MLX time remaining')
+        remaining=min(remaining,int(self.deadlines().remaining(self.deadlines().execution_at)*1000))
+        if remaining<=0:raise TimeoutError('no MLX execution time remaining')
         self.active=OwnedRequest()
         payload={'plan':self.plan.model_dump(mode='json'),'scope':self.scope.model_dump(mode='json'),'request':body,
             'registry_path':str(self.gate.registry_path),'registry_sha256':self.gate.registry_sha256,
@@ -178,21 +193,25 @@ class MLXModelBackend(MLXReplayBackend):
             payload['compatibility_policy_enabled']=self.gate.enabled
             containment=loads(Path(self.gate.evidence_paths['containment']).read_text())
             from talos.pilot.compat_supervisor import CompatibilitySupervisorClient
-            if not hasattr(self,'compat_supervisor'):self.compat_supervisor=CompatibilitySupervisorClient(containment['supervisor_pid'])
+            if not hasattr(self,'compat_supervisor'):
+                self.compat_supervisor=CompatibilitySupervisorClient(containment['supervisor_pid'])
+                self.compat_supervisor.bind_deadlines(self.deadlines())
             result=self.active.run([str(self.python_path),'-I',str(Path(__file__).with_name('mlx_worker.py').resolve())],payload,remaining,
-                sandbox_profile=Path(containment['sandbox_profile_path']),supervisor=self.compat_supervisor)
+                sandbox_profile=Path(containment['sandbox_profile_path']),supervisor=self.compat_supervisor,cleanup_deadline=self.deadlines().worker_at,execution_deadline=self.deadlines().execution_at)
         else:
             from talos.pilot.compat_supervisor import CompatibilitySupervisorClient
-            if not hasattr(self,'compat_supervisor'):self.compat_supervisor=CompatibilitySupervisorClient(containment['supervisor_pid'])
+            if not hasattr(self,'compat_supervisor'):
+                self.compat_supervisor=CompatibilitySupervisorClient(containment['supervisor_pid'])
+                self.compat_supervisor.bind_deadlines(self.deadlines())
             payload['runtime_archive_path']=self.runtime_archive_path
             result=self.active.run([str(self.python_path),'-I',str(Path(__file__).with_name('mlx_worker.py').resolve())],payload,remaining,
-                sandbox_profile=Path(deployment.sandbox_profile_path),supervisor=self.compat_supervisor)
+                sandbox_profile=Path(deployment.sandbox_profile_path),supervisor=self.compat_supervisor,cleanup_deadline=self.deadlines().worker_at,execution_deadline=self.deadlines().execution_at)
         self.receipts[-1]['native_MLX_environment']=result['environment']
         return result['completion']
 
     def close(self):
         self.closed=True
-        if self.active is not None and self.active.process is not None and self.active.process.poll() is None:self.active.cancel()
+        if self.active is not None:self.active.cancel()
         if hasattr(self,'compat_supervisor'):self.compat_supervisor.close()
         return {'MLX_request_reaped':self.active is None or self.active.process is None or self.active.process.poll() is not None,'hardware_cost':None,
             'private_worker_diagnostics':self.active.diagnostics if self.active else None,
