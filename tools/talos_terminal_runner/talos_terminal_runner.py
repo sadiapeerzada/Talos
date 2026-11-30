@@ -138,6 +138,11 @@ def check_record_links(prep: Path) -> dict:
         if (contents["scope_sha256"] != a["contents"]["approval_without_signature"]["scope_sha256"]
             or contents["scope_sha256"] != scope_digest):
             raise SafetyError("RUN and FINAL scope hashes differ")
+        unsigned = contents.get("unsigned_RUN_record", {})
+        if unsigned.get("scope_sha256") != scope_digest:
+            raise SafetyError("unsigned RUN scope differs from reviewed scope")
+        if unsigned.get("approval_sha256") != [contents.get("approval_file_sha256")]:
+            raise SafetyError("unsigned RUN does not bind reviewed signed approval")
         if contents.get("unsigned_RUN_record", {}).get("evidence_sha256") != a["contents"].get("approval_without_signature", {}).get("evidence_sha256"):
             raise SafetyError("RUN evidence hashes differ from approval evidence")
         prep_inputs = prep / "records" / "PREPARATION_INPUTS.json"
