@@ -60,7 +60,9 @@ class TestSafety(unittest.TestCase):
         }
         (d/'FINAL_REVIEW.json').write_text(json.dumps({'sha256':r.canonical_digest(original),'contents':original}))
         run={'final_review_sha256':r.canonical_digest(original),'scope_sha256':r.canonical_digest(scope),
-             'runtime_bindings':rt,'unsigned_RUN_record':{'evidence_sha256':evidence}}
+             'approval_file_sha256':'b'*64, 'runtime_bindings':rt,
+             'unsigned_RUN_record':{'scope_sha256':r.canonical_digest(scope),
+                                    'approval_sha256':['b'*64], 'evidence_sha256':evidence}}
         (d/'RUN_REVIEW.json').write_text(json.dumps({'sha256':r.canonical_digest(run),'contents':run}))
         return d
     def test_collect_and_immutable(self):
@@ -79,6 +81,20 @@ class TestSafety(unittest.TestCase):
         d=self.make_final();p=d/'RUN_REVIEW.json';data=json.loads(p.read_text());data['contents']['scope_sha256']='a'*64
         data['sha256']=r.canonical_digest(data['contents']);p.write_text(json.dumps(data))
         with self.assertRaisesRegex(r.SafetyError,'scope hashes differ'):r.check_record_links(self.prep)
+    def test_unsigned_run_scope_mismatch_rejected(self):
+        d=self.make_final();p=d/"RUN_REVIEW.json";data=json.loads(p.read_text())
+        data["contents"]["unsigned_RUN_record"]["scope_sha256"]="a"*64
+        data["sha256"]=r.canonical_digest(data["contents"])
+        p.write_text(json.dumps(data))
+        with self.assertRaisesRegex(r.SafetyError,"unsigned RUN scope"):
+            r.check_record_links(self.prep)
+    def test_unsigned_run_approval_mismatch_rejected(self):
+        d=self.make_final();p=d/"RUN_REVIEW.json";data=json.loads(p.read_text())
+        data["contents"]["unsigned_RUN_record"]["approval_sha256"]=["c"*64]
+        data["sha256"]=r.canonical_digest(data["contents"])
+        p.write_text(json.dumps(data))
+        with self.assertRaisesRegex(r.SafetyError,"unsigned RUN does not bind"):
+            r.check_record_links(self.prep)
     def test_session_root_alias_canonicalized(self):
         self.make_final()
         alias = self.base / "session_alias"
