@@ -1,0 +1,11 @@
+{
+  "schema_version": "talos.local-terminal-wrapper.v1",
+  "session_id": "UNIQUE-NEW-SESSION-ID",
+  "session_root": "/ABSOLUTE/PATH/TO/FRESH-INDEPENDENT-SESSION",
+  "preparation_dir": "/ABSOLUTE/PATH/TO/FRESH-INDEPENDENT-SESSION/preparation",
+  "launcher_path": "/ABSOLUTE/PATH/TO/FRESH-INDEPENDENT-SESSION/preparation/controlled_finalize.py",
+  "launcher_sha256": "REPLACE-WITH-INDEPENDENTLY-REVIEWED-64-CHARACTER-LOWERCASE-SHA256",
+  "python_path": "/ABSOLUTE/PATH/TO/PINNED-LOCAL-PYTHON",
+  "source_root": "/ABSOLUTE/PATH/TO/PINNED-TALOS-SOURCE-WORKTREE",
+  "results_root": "/ABSOLUTE/PRIVATE/RESULTS/ROOT"
+}
