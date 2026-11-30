@@ -1,0 +1,6 @@
+# Local manifests, state and Python caches
+*.local.json
+__pycache__/
+*.pyc
+results/
+.venv/
