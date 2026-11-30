@@ -32,6 +32,14 @@ class TestSafety(unittest.TestCase):
     def test_sha_mismatch(self):
         self.launcher.write_text('altered',encoding='utf-8')
         with self.assertRaisesRegex(r.SafetyError,'hash mismatch'):self.loaded()
+    def test_symlink_launcher_rejected_before_resolve(self):
+        target = self.prep / "original_launcher.py"
+        self.launcher.replace(target)
+        self.launcher.symlink_to(target)
+        # The target has the same bytes and remains in the preparation directory;
+        # only the literal launcher path being a symlink must cause rejection.
+        with self.assertRaisesRegex(r.SafetyError, "symlink launcher"):
+            self.loaded()
     def test_launcher_wrong_preparation(self):
         self.launcher.write_text("from pathlib import Path\nP=Path('/another/prep')\n",encoding='utf-8')
         self.m['launcher_sha256']=r.sha_file(self.launcher);self.manifest.write_text(json.dumps(self.m))
