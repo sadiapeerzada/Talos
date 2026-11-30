@@ -85,6 +85,10 @@ def parse_manifest(path: Path) -> dict:
         raise SafetyError("invalid manifest version or session ID")
     if not SHA_RE.fullmatch(str(raw["launcher_sha256"])):
         raise SafetyError("expected launcher SHA-256 is invalid")
+    # Inspect the literal launcher path before resolving it; resolution erases
+    # the symlink identity and would make a later is_symlink() check ineffective.
+    if isinstance(raw["launcher_path"], str) and Path(raw["launcher_path"]).is_symlink():
+        raise SafetyError("symlink launcher not permitted")
     for field in ("session_root", "preparation_dir", "launcher_path", "python_path", "source_root", "results_root"):
         raw[field] = require_absolute_path(raw[field], field)
     if raw["preparation_dir"].parent != raw["session_root"]:
@@ -117,8 +121,6 @@ def parse_manifest(path: Path) -> dict:
                 pinned_preparation = Path(value.args[0].value).resolve(strict=False)
     if pinned_preparation != raw["preparation_dir"]:
         raise SafetyError("launcher does not pin the declared preparation directory")
-    if raw["launcher_path"].is_symlink():
-        raise SafetyError("symlink launcher not permitted")
     return raw
 
 
